@@ -16,6 +16,7 @@ from ising.stages.simulation_stage import SimulationStage
 from ising.stages.initialization_stage import InitializationStage
 from ising.stages.quantization_stage import QuantizationStage
 from ising.stages.npmos_stage import NpmosStage
+from ising.stages.sudoku_parser_stage import SudokuParserStage
 
 def get_hamiltonian_energy(
     create_dummy_problem: bool = False,
@@ -46,6 +47,8 @@ def get_hamiltonian_energy(
         parser_stage = MIMOParserStage
     elif problem_type == "QKP":
         parser_stage = QKPParserStage
+    elif problem_type == "Sudoku":
+        parser_stage = SudokuParserStage
     else:
         logging.error(f"Parser for {problem_type} is not implemented.")
         raise NotImplementedError(f"Parser for {problem_type} is not implemented.")

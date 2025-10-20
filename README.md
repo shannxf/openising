@@ -24,6 +24,20 @@ To simulate, just run:
 python main.py
 ```
 
+## Sudoku integration
+
+- Generator: `ising/generators/Sudoku.py` builds the Sudoku QUBO/Ising model, with optional clue clamping.
+- Parser stage: `ising/stages/sudoku_parser_stage.py` reads a 9x9 grid file and produces an `IsingModel`.
+- Example puzzle: `ising/benchmarks/Sudoku/easy_01.txt` (format shown in the file, 0 indicates empty in the given clue).
+- Example config: `ising/inputs/config/config_sudoku.yaml`.
+
+Try it by calling the API:
+
+```python
+from ising import api
+ans, debug_info = api.get_hamiltonian_energy(problem_type="Sudoku", config_path="ising/inputs/config/config_sudoku.yaml")
+```
+
 A configuration file (YAML) is required as the input for the framework. The readme for the configuration can be found in the [readme](./ising/inputs/config/README.md) of the folder.
 
 It is allowed to use [Gurobi](https://www.gurobi.com/), indicated by the argument `-use_gurobi`. However, it can only be used when you have an active [Gurobi license](https://www.gurobi.com/solutions/licensing/).

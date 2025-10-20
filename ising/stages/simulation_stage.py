@@ -12,7 +12,7 @@ from ising.stages.stage import Stage, StageCallable
 from ising.stages.model.ising import IsingModel
 from ising.solvers.Gurobi import Gurobi
 from ising.utils.flow import parse_hyperparameters
-from ising.solvers.BRIM import BRIM
+# from ising.solvers.BRIM import BRIM
 from ising.solvers.SB import ballisticSB, discreteSB
 from ising.solvers.SCA import SCA
 from ising.solvers.SA import SASolver
@@ -197,6 +197,7 @@ class SimulationStage(Stage):
         optim_state = np.zeros((model.num_variables,))
         optim_energy = None
         solvers = {
+            """
             "BRIM": (
                 BRIM().solve,
                 [
@@ -209,6 +210,7 @@ class SimulationStage(Stage):
                     "do_flipping"
                 ],
             ),
+            """
             "Multiplicative": (
                 Multiplicative().solve,
                 [
