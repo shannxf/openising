@@ -17,7 +17,6 @@ Notes:
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 import sys
 import datetime as dt
@@ -209,6 +208,100 @@ def main():
 	plot_violins(agg, run_dir / "energies_violin.png", title="Sudoku Ising energies")
 
 
+def plot_energy_results(csv_path: Path, out_png: Path):
+	import csv
+
+	# Read CSV
+	rows: list[dict] = []
+	with Path(csv_path).open('r', encoding='utf-8') as f:
+		reader = csv.DictReader(f)
+		for r in reader:
+			rows.append(r)
+	if not rows:
+		print(f"No rows found in {csv_path}")
+		return
+
+	# Collect ordered puzzles and solvers as they appear
+	puzzles_order: list[str] = []
+	solvers_order: list[str] = []
+	for r in rows:
+		p = r['puzzle']
+		s = r['solver']
+		if p not in puzzles_order:
+			puzzles_order.append(p)
+		if s not in solvers_order:
+			solvers_order.append(s)
+
+	# Map stats: stats[solver][puzzle] = (min, avg, max)
+	stats: dict[str, dict[str, tuple[float, float, float]]] = {s: {} for s in solvers_order}
+	for r in rows:
+		p = r['puzzle']
+		s = r['solver']
+		try:
+			emin = float(r['energy_min']) if r['energy_min'] != '' else float('nan')
+			eavg = float(r['energy_avg']) if r['energy_avg'] != '' else float('nan')
+			emax = float(r['energy_max']) if r['energy_max'] != '' else float('nan')
+		except Exception:
+			emin = eavg = emax = float('nan')
+		stats[s][p] = (emin, eavg, emax)
+
+	# Plot: single figure, different colors per solver, avg with error bars to min/max
+	fig, ax = plt.subplots(figsize=(16, 6))
+	x_base = np.arange(len(puzzles_order))
+	ns = len(solvers_order)
+	width = 0.15 if ns > 1 else 0.0
+
+	for idx, solver in enumerate(solvers_order):
+		# Position offset to avoid overlap between solvers
+		offset = (idx - (ns - 1) / 2.0) * (width if ns > 1 else 0.0)
+		x = x_base + offset
+		y_avg = []
+		yerr = [[], []]  # [lower, upper]
+		for p in puzzles_order:
+			emin, eavg, emax = stats[solver].get(p, (np.nan, np.nan, np.nan))
+			y_avg.append(eavg)
+			low = (eavg - emin) if (not np.isnan(eavg) and not np.isnan(emin)) else np.nan
+			high = (emax - eavg) if (not np.isnan(eavg) and not np.isnan(emax)) else np.nan
+			yerr[0].append(low)
+			yerr[1].append(high)
+
+		# Convert to numpy arrays; mask nan in yerr by setting to 0 and plotting only where y is finite
+		y_avg = np.array(y_avg, dtype=float)
+		low = np.array(yerr[0], dtype=float)
+		high = np.array(yerr[1], dtype=float)
+
+		ax.errorbar(
+			x,
+			y_avg,
+			yerr=[low, high],
+			fmt='o-',
+			capsize=4,
+			label=solver,
+			alpha=0.9,
+		)
+
+	# Reference line at energy = -81
+	ax.axhline(y=-81, color='purple', linestyle='--', linewidth=1.5, label='reference: -81')
+
+	# Aesthetics
+	ax.set_title('Sudoku energies across puzzles')
+	ax.set_xticks(x_base)
+	ax.set_xticklabels(puzzles_order, rotation=45, ha='right')
+	ax.set_xlabel('Puzzle')
+	ax.set_ylabel('Energy')
+	ax.grid(True, linestyle='--', alpha=0.3)
+	ax.legend(loc='best', ncols=max(1, len(solvers_order)))
+
+	out_png.parent.mkdir(parents=True, exist_ok=True)
+	fig.tight_layout()
+	fig.savefig(out_png, dpi=600, bbox_inches='tight')
+	plt.close(fig)
+	print(f"Saved combined energy plot to {out_png}")
+
+
 if __name__ == "__main__":
 	main()
-
+	# plot_energy_results(
+	# 	csv_path=Path("ising/outputs/Sudoku/experiments/run_20251021_005701/summary.csv"),
+	# 	out_png=Path("ising/outputs/Sudoku/experiments/run_20251021_005701/combined_energy_plot.png"),
+	# )

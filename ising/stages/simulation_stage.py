@@ -1,6 +1,6 @@
 from ising.stages import LOGGER, TOP
 from abc import ABCMeta
-from typing import Any
+from typing import Any, Callable
 import numpy as np
 import datetime
 import tqdm
@@ -31,7 +31,8 @@ class SimulationStage(Stage):
         *,
         config: Any,
         ising_model: IsingModel,
-        best_found: float | None = None,
+    best_found: float | None = None,
+    energy_evaluator: Callable[[np.ndarray], float] | None = None,
         **kwargs: Any,
     ):
         super().__init__(list_of_callables, **kwargs)
@@ -39,6 +40,8 @@ class SimulationStage(Stage):
         self.gen_logfile = self.config.gen_logfile if hasattr(self.config, "gen_logfile") else False
         self.ising_model = ising_model
         self.best_found = best_found if best_found is not None else float("inf")
+        # Optional external energy evaluator (e.g., Sudoku QUBO energy) to replace native solver energy
+        self.energy_evaluator = energy_evaluator
         if not config.dummy_creator:
             self.benchmark_abbreviation = self.config.benchmark.split("/")[-1].split(".")[0]
         else:
@@ -160,6 +163,15 @@ class SimulationStage(Stage):
                 optim_state, optim_energy, computation_time, nb_operations = self.run_solver(
                     solver, num_iter, initial_state, self.ising_model, logfile, **hyperparameters
                 )
+
+                # If a custom energy evaluator is provided (e.g., Sudoku QUBO), use it
+                if self.energy_evaluator is not None and optim_state is not None:
+                    try:
+                        evaluated_energy = float(self.energy_evaluator(optim_state))
+                        optim_energy = evaluated_energy
+                    except Exception:
+                        # Fall back silently to native energy on any evaluation issue
+                        pass
 
                 optim_state_collect[solver].append(optim_state)
                 optim_energy_collect[solver].append(optim_energy)

@@ -2,7 +2,7 @@ import numpy as np
 
 from ising.stages.model.ising import IsingModel
 
-__all__ = ["Sudoku"]
+__all__ = ["SudokuGenerator"]
 
 
 def SudokuGenerator(
@@ -24,14 +24,18 @@ def SudokuGenerator(
     Returns:
         IsingModel instance of the Sudoku puzzle
     """
-    Q = build_sudoku_qubo(lam=lam, reward=reward) # build the full 729x729 QUBO symmetric
+    Q = build_sudoku_qubo(lam=lam, reward=reward)  # build the full 729x729 QUBO symmetric
 
+    c_offset = 0.0
     if clues and clamp:
-        Q, c_offset = clamp_sudoku_qubo(Q, clues) # the constant offset does not matter anyway in actual optimization or annealing
+        Qp, c_offset = clamp_sudoku_qubo(Q, clues)  # constant offset is added to model.c
 
-    Q = np.triu(Q)
-    model = IsingModel.from_qubo(Q) # convert to Ising (keep upper triangular only)
+    if (Qp.shape[0] == 0):
+        raise ValueError("All variables are clamped; no free variables remain.")
+    Q_for_ising = np.triu(Qp + Qp.T - np.diag(np.diag(Qp)))
+    model = IsingModel.from_qubo(Q_for_ising)  # convert to Ising (keep upper triangular only)
     return IsingModel(model.J, model.h, model.c + c_offset, name=name)
+    # return IsingModel.from_qubo(np.triu(Q + Q.T - np.diag(np.diag(Q))))
 
 
 def flatten_cell_index(i: int, j: int, k: int) -> int:
@@ -52,8 +56,8 @@ def build_sudoku_qubo(lam: float, reward: float) -> np.ndarray:
     def add_penalty(u: int, v: int):
         if u == v:
             return
-        Q[u, v] = lam
-        Q[v, u] = lam
+        Q[u, v] = lam / 2
+        Q[v, u] = lam / 2
    
     # same number twice in the same row
     for i in range(1, N + 1):
@@ -134,14 +138,163 @@ def clamp_sudoku_qubo(Q: np.ndarray, clues: list[tuple[int, int, int]]) -> tuple
     Qp = Qpp[:m, :m].copy()
     Qp += np.diag(Qpp[m, :m])
     Qp += np.diag(Qpp[:m, m])
-    Qp = 0.5 * (Qp + Qp.T) # guard symmetric
-    print("DEBUG:!! After clamping, QUBO shape:", end=" ")
-    print(Qp.shape)
-    print("")
     return Qp, c
 
 
 def get_remain_and_T(Q: np.ndarray, clues: list[tuple[int, int, int]]):
+    """
+    Given clues, iteratively apply Sudoku clamping rules until a fixpoint, then build T.
+
+    Rules applied repeatedly:
+      1) cell single: if only one k remains in (i,j), set z_ijk=1, others 0
+      2) row single: for each row i and digit k, if only one column j is possible, set z_ijk=1
+      3) column single: for each column j and digit k, if only one row i is possible, set z_ijk=1
+      4) block single: within each 3x3 block and digit k, if only one (i,j) is possible, set z_ijk=1
+
+    Returns T of shape (729, m+1) and remain list of unfixed variable indices.
+    """
+    n = Q.shape[0]  # 729
+
+    # allowed[i-1, j-1, k-1] indicates whether z_ijk can be 1 (True) or must be 0 (False)
+    allowed = np.ones((9, 9, 9), dtype=bool)
+
+    def assign_single(i: int, j: int, k: int) -> bool:
+        """
+        Force cell (i,j) to value k (1-based); return True if any change happened.
+        Input is a clue (i,j,k), 1-based.
+        """
+        ii, jj, kk = i - 1, j - 1, k - 1
+        changed = False
+        # in the cell, only k remains
+        prev = allowed[ii, jj, :].copy()
+        allowed[ii, jj, :] = False
+        allowed[ii, jj, kk] = True
+        if not np.array_equal(prev, allowed[ii, jj, :]):
+            changed = True
+        # same row, forbid k in other columns
+        for jj2 in range(9):
+            if jj2 != jj and allowed[ii, jj2, kk]:
+                allowed[ii, jj2, kk] = False
+                changed = True
+        # same column, forbid k in other rows
+        for ii2 in range(9):
+            if ii2 != ii and allowed[ii2, jj, kk]:
+                allowed[ii2, jj, kk] = False
+                changed = True
+        # same block, forbid k in other cells
+        bi = (ii // 3) * 3
+        bj = (jj // 3) * 3
+        for di in range(3):
+            for dj in range(3):
+                iii, jjj = bi + di, bj + dj
+                if (iii, jjj) != (ii, jj) and allowed[iii, jjj, kk]:
+                    allowed[iii, jjj, kk] = False
+                    changed = True
+        return changed
+
+    # initial clues clamping
+    for (i, j, k) in clues:
+        assign_single(i, j, k)
+
+    # Iterative propagation to fixpoint
+    while True:
+        changed = False
+
+        # 1) Cell singles
+        for i in range(9):
+            for j in range(9):
+                ks = np.where(allowed[i, j, :])[0]
+                if ks.size == 0:
+                    raise ValueError(f"Contradiction: cell ({i+1},{j+1}) has no candidates")
+                if ks.size == 1:
+                    changed = changed or assign_single(i + 1, j + 1, ks[0] + 1)
+
+        # 2) Row singles
+        for i in range(9):
+            for k in range(9):
+                js = np.where(allowed[i, :, k])[0]
+                if js.size == 0:
+                    # no place to put digit in row -> contradiction
+                    raise ValueError(f"Contradiction: row {i+1}, digit {k+1} has no place")
+                if js.size == 1:
+                    changed = changed or assign_single(i + 1, js[0] + 1, k + 1)
+
+        # 3) Column singles
+        for j in range(9):
+            for k in range(9):
+                is_ = np.where(allowed[:, j, k])[0]
+                if is_.size == 0:
+                    raise ValueError(f"Contradiction: column {j+1}, digit {k+1} has no place")
+                if is_.size == 1:
+                    changed = changed or assign_single(is_[0] + 1, j + 1, k + 1)
+
+        # 4) Block singles
+        for bi in range(0, 9, 3):
+            for bj in range(0, 9, 3):
+                for k in range(9):
+                    coords = []
+                    for di in range(3):
+                        for dj in range(3):
+                            ii, jj = bi + di, bj + dj
+                            if allowed[ii, jj, k]:
+                                coords.append((ii, jj))
+                    if len(coords) == 0:
+                        raise ValueError(
+                            f"Contradiction: block ({bi//3+1},{bj//3+1}), digit {k+1} has no place"
+                        )
+                    if len(coords) == 1:
+                        ii, jj = coords[0]
+                        changed = changed or assign_single(ii + 1, jj + 1, k + 1)
+
+        if not changed:
+            break
+
+    # Build fixed sets
+    fixed_one: set[int] = set()
+    fixed_zero: set[int] = set()
+    for i in range(9):
+        for j in range(9):
+            ks = np.where(allowed[i, j, :])[0]
+            if ks.size == 1:
+                k = ks[0]
+                fixed_one.add(flatten_cell_index(i + 1, j + 1, k + 1))
+                # the rest are zero in this cell
+                for k2 in range(9):
+                    if k2 != k:
+                        fixed_zero.add(flatten_cell_index(i + 1, j + 1, k2 + 1))
+            else:
+                # nothing fixed in this cell; mark all currently forbidden as zeros
+                for k2 in range(9):
+                    if not allowed[i, j, k2]:
+                        fixed_zero.add(flatten_cell_index(i + 1, j + 1, k2 + 1))
+
+    # Sanity check, if there are contradictory variables
+    if not fixed_one.isdisjoint(fixed_zero):
+        raise ValueError("Contradictory fix sets after propagation")
+
+    # Derive remain indices and T
+    fixed = fixed_one | fixed_zero
+    if not fixed:
+        # nothing fixed -> T = identity matrix
+        remain = list(range(n))
+        T = np.eye(n)
+        return T, remain
+
+    remain: list[int] = [idx for idx in range(n) if idx not in fixed]
+    m = len(remain)
+    T = np.zeros((n, m + 1))
+    kappa = {orig_idx: t for t, orig_idx in enumerate(remain)}
+    for i_orig in range(n):
+        if i_orig in fixed_zero:
+            continue
+        elif i_orig in fixed_one:
+            T[i_orig, m] = 1.0
+        else:
+            T[i_orig, kappa[i_orig]] = 1.0
+    return T, remain
+
+
+def get_remain_and_T_single_clamping(Q: np.ndarray, clues: list[tuple[int, int, int]]):
     """
     helper function: given clues, determine the remaining indices and build the T matrix for clamping
     T is size n x (m + 1), where n = 729, m = number of remaining variables after clamping

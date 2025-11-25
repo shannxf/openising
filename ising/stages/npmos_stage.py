@@ -47,11 +47,18 @@ class NpmosStage(Stage):
         for ans, debug_info in sub_stage.run():
             ans.ising_model = self.ising_model
             ans.offset_model = offset_model
+            # Respect a custom energy evaluator if present (e.g., Sudoku QUBO); fallback to Ising energy
+            energy_evaluator = self.kwargs.get("energy_evaluator", None)
             for solver in self.config.solvers:
                 for energy_id in range(len(ans.energies[solver])):
-                    ans.energies[solver][energy_id] = self.ising_model.evaluate(
-                        ans.states[solver][energy_id].astype(np.float32)
-                    )
+                    state = ans.states[solver][energy_id]
+                    if callable(energy_evaluator):
+                        try:
+                            ans.energies[solver][energy_id] = float(energy_evaluator(state))
+                        except Exception:
+                            ans.energies[solver][energy_id] = self.ising_model.evaluate(state.astype(np.float32))
+                    else:
+                        ans.energies[solver][energy_id] = self.ising_model.evaluate(state.astype(np.float32))
             yield ans, debug_info
 
     def offset_negative_on_matrix(self, J: np.ndarray, offset_ratio: float) -> np.ndarray:

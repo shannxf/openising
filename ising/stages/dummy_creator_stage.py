@@ -54,6 +54,17 @@ class DummyCreatorStage(Stage):
                 dummy_dict = self.generate_dummy_mimo(user_num=user_num, ant_num=ant_num,
                                                       M=dummy_qam, SNR=dummy_snr, seed=seed,
                                                       dummy_case_num=dummy_case_num)
+            elif self.problem_type == "LDPC":
+                # Generate LDPC problem using pyldpc according to ldpc_* config keys
+                dummy_ldpc_n = int(self.config.ldpc_n if hasattr(self.config, 'ldpc_n') else 64)
+                dummy_ldpc_dv = int(self.config.ldpc_dv if hasattr(self.config, 'ldpc_dv') else 4)
+                dummy_ldpc_dc = int(self.config.ldpc_dc if hasattr(self.config, 'ldpc_dc') else 8)
+                dummy_ldpc_snr_db = float(self.config.ldpc_snr_db if hasattr(self.config, 'ldpc_snr_db') else 4.0)
+                dummy_ldpc_random_message = bool(self.config.ldpc_random_message if hasattr(self.config, 'ldpc_random_message') else True)
+                LOGGER.info(f"Generating dummy LDPC: n={dummy_ldpc_n}, dv={dummy_ldpc_dv}, dc={dummy_ldpc_dc}, snr_db={dummy_ldpc_snr_db}, seed={seed}")
+                dummy_dict = self.generate_dummy_ldpc(n=dummy_ldpc_n, dv=dummy_ldpc_dv, dc=dummy_ldpc_dc,
+                                                      snr_db=dummy_ldpc_snr_db, random_message=dummy_ldpc_random_message,
+                                                      seed=seed)
             elif self.problem_type == "Knapsack":
                 N = self.config.dummy_size
                 density = self.config.dummy_density if hasattr(self.config, "dummy_density") else 1
@@ -256,6 +267,39 @@ class DummyCreatorStage(Stage):
             "M": M,
             "SNR": SNR,
             "seed": seed,
+        }
+        return dummy_dict
+
+    def generate_dummy_ldpc(self, n: int = 64, dv: int = 4, dc: int = 8, snr_db: float = 4.0,
+                            random_message: bool = True, seed: int = 0) -> dict:
+        """Generate a random LDPC code using pyldpc and return H,G and soft vector r.
+
+        Returns a dict with keys: 'H', 'G', 'r', 'n', 'k', 'seed'.
+        """
+        try:
+            from pyldpc import make_ldpc, encode  # type: ignore
+        except Exception as e:
+            raise ImportError("pyldpc is required for LDPC generation. Install it with `pip install pyldpc`.") from e
+
+        # Create a regular LDPC (via pyldpc)
+        H, G = make_ldpc(n_code=n, d_v=dv, d_c=dc, systematic=True, sparse=False)
+        M = G.shape[1]
+        if random_message:
+            m = np.random.default_rng(seed if seed > 0 else None).integers(0, 2, size=M, dtype=int)
+        else:
+            m = np.zeros(M, dtype=int)
+        r = encode(G, m, snr_db)
+
+        dummy_dict: dict = {
+            "H": H.astype(int),
+            "G": G.astype(int),
+            "r": r,
+            "ldpc_message": m.astype(int),
+            "ldpc_codeword": (G.astype(int) @ m.astype(int)) % 2,
+            "N": n,
+            "M": M,
+            "seed": seed,
+            "snr_db": snr_db,
         }
         return dummy_dict
 

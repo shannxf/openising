@@ -78,16 +78,21 @@ class QuantizationStage(Stage):
             ans.original_int_j_precision = original_int_j_precision
             ans.original_int_h_precision = original_int_h_precision
             ans.original_int_precision = original_precision
+
+            # If a custom energy evaluator is present (e.g., Sudoku QUBO), use it; otherwise use Ising model energy
+            energy_evaluator = self.kwargs.get("energy_evaluator", None)
             for solver in ans.config.solvers:
                 for energy_id in range(len(ans.energies[solver])):
-                    ans.energies[solver][energy_id] = self.ising_model.evaluate(
-                        ans.states[solver][energy_id].astype(np.float32)
-                    )
-                    if hasattr(ans, "tsp_energies"):
-                        if ans.tsp_energies[energy_id] == math.inf:
-                            ans.tsp_energies[energy_id] = math.inf
-                        else:
-                            ans.tsp_energies[energy_id] = ans.energies[energy_id]
+                    state = ans.states[solver][energy_id]
+                    if callable(energy_evaluator):
+                        try:
+                            ans.energies[solver][energy_id] = float(energy_evaluator(state))
+                        except Exception:
+                            # Fallback to ising energy if evaluation fails
+                            ans.energies[solver][energy_id] = self.ising_model.evaluate(state.astype(np.float32))
+                    else:
+                        ans.energies[solver][energy_id] = self.ising_model.evaluate(state.astype(np.float32))
+
             yield ans, debug_info
 
     @staticmethod

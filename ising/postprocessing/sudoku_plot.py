@@ -8,14 +8,15 @@ def complete_solution_state(lam: float, reward: float, solver_solution_state: np
     """
     Given a solution state (length < 729) when clamping is executed, complete it to length 729 by integrating the clamped values.
     Args:
-        solution_state: np.ndarray of length m (m < 729) with values -1 or 1
+        solver_solution_state: np.ndarray of length m (m < 729) with values -1 or 1
         clues: list of clues, each is (row, col, value), with 1-based indices in 1..9
     Returns:
         np.ndarray of length 729 with values 0 or 1
     """
     Q = build_sudoku_qubo(lam, reward)
     T, _ = get_remain_and_T(Q, clues)
-    complete_state = T @ np.concatenate([solver_solution_state, np.array([1.0])])
+    binary_state = (solver_solution_state + 1) // 2  # Convert from -1/1 to 0/1
+    complete_state = T @ np.concatenate([binary_state, np.array([1.0])])
     return complete_state
 
 

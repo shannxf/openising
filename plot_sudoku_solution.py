@@ -13,6 +13,7 @@ import numpy as np
 from ising import api
 from ising.stages.sudoku_parser_stage import SudokuParserStage
 from ising.postprocessing.sudoku_plot import decode_sudoku_state, complete_solution_state, save_sudoku_plot
+from ising.generators.Sudoku import build_sudoku_qubo, clamp_sudoku_qubo, get_remain_and_T
 
 
 def main():

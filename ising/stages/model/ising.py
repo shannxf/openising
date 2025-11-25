@@ -106,7 +106,7 @@ class IsingModel:
         Returns:
             IsingModel: A new IsingModel instance with the same J, h, and c values.
         """
-        return IsingModel(self.J, self.h)
+        return IsingModel(self.J, self.h, self.c)
 
     def translate(self, displacement: float, track: bool = True) -> None:
         """

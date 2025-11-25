@@ -17,6 +17,9 @@ from ising.stages.initialization_stage import InitializationStage
 from ising.stages.quantization_stage import QuantizationStage
 from ising.stages.npmos_stage import NpmosStage
 from ising.stages.sudoku_parser_stage import SudokuParserStage
+from ising.stages.sudoku_energy_calc_stage import SudokuEnergyCalcStage
+from ising.stages.ldpc_parser_stage import LDPCParserStage
+from ising.stages.ldpc_ber_calc_stage import LDPCBERCalcStage
 
 def get_hamiltonian_energy(
     create_dummy_problem: bool = False,
@@ -49,6 +52,8 @@ def get_hamiltonian_energy(
         parser_stage = QKPParserStage
     elif problem_type == "Sudoku":
         parser_stage = SudokuParserStage
+    elif problem_type == "LDPC":
+        parser_stage = LDPCParserStage
     else:
         logging.error(f"Parser for {problem_type} is not implemented.")
         raise NotImplementedError(f"Parser for {problem_type} is not implemented.")
@@ -58,6 +63,10 @@ def get_hamiltonian_energy(
         energy_calc_stage = TSPEnergyCalcStage
     elif problem_type == "MIMO":
         energy_calc_stage = MIMOBerCalcStage
+    elif problem_type == "Sudoku":
+        energy_calc_stage = SudokuEnergyCalcStage
+    elif problem_type == "LDPC":
+        energy_calc_stage = LDPCBERCalcStage  # native Ising energy suffices
     else:
         energy_calc_stage = None
 
