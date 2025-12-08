@@ -37,4 +37,7 @@ __pycache__/
 # Experiments
 **/experiments/*
 
-ising/benchmarks/
+ising/benchmarks/Sudoku/nikoli_100/
+ising/benchmarks/LDPC/n16_dv4_dc8_snr4.0/
+ising/benchmarks/LDPC/n32_dv4_dc8_snr4.0/
+ising/benchmarks/LDPC/n64_dv4_dc8_snr4.0/
