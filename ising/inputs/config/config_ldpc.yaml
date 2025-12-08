@@ -1,0 +1,135 @@
+#################################
+## General parameters
+#################################
+
+# Benchmark path not used for LDPC generation, should contain the G, H matrices, etc.
+benchmark: ising/benchmarks/LDPC/n32_dv4_dc8_snr4.0
+
+# Number of iteration to check in each trial (trail length)
+iter_list: 50000
+
+
+# Solver to use: [SA, DSA, inSituSA, bSB, dSB, SCA, Multiplicative, CIM]
+solvers:
+  - bSB
+
+# Number of trials
+nb_runs: 5
+
+# Use gurobi or not
+use_gurobi: False
+
+# Use multiprocessing or not
+use_multiprocessing: False
+
+nb_cores: 16
+
+# Initialization seed
+initialization_seed: 42
+
+# Logging or not
+gen_logfile: False
+logfile_discrimination: None
+
+#################################
+## Solvers hyperparameters
+#################################
+
+# Parameters for SA
+T: 50.0
+T_final: 0.05
+seed: 100
+
+# Parameters for SCA
+q: 0.0
+q_final: 10.0
+
+# Parameters for in-Situ SA
+nb_flips: 0.001
+
+# Parameters for Multiplicative
+dtMult: 0.01
+nb_flipping: 100
+cluster_threshold: 0.3
+init_cluster_size: 0.8
+end_cluster_size: 0.0625
+exponent: 3.0
+cluster_choice: "random"
+pseudo_length: None
+capacitance: 1
+resistance: 1
+ode_choice: "FE"
+
+# Parameters for BRIM
+dtBRIM: 1e-6  # 10us
+stop_criterion: 1e-6  # 1uV
+do_flipping: True
+coupling_annealing: True
+
+# Parameters for SB
+dtSB: 0.01
+a0: 1.0
+c0: 0.0
+
+# Parameters for CIM
+dtCIM: 0.25
+zeta: 1.0
+
+#################################
+## LDPC parameters
+#################################
+
+# Choose formulation: 'GM' (generator) or 'PCM' (parity-check)
+ldpc_formulation: PCM
+
+# Penalties
+ldpc_lambda_pen: 0.3     # product-constraint penalty (Eq. 7)
+ldpc_lambda_pc: 0.6      # parity-check penalty (Eq. 9) used only for PCM
+
+# LDPC code synthesis and channel
+ldpc_n: 32         # code length n
+ldpc_dv: 2         # variable node degree
+ldpc_dc: 4         # check node degree
+ldpc_snr_db: 4.0   # SNR (dB) passed to pyldpc.encode
+ldpc_random_message: True  # if True pick random message, else all-zero
+
+#################################
+## Specific Stages hyperparameters
+#################################
+
+# Parameters for quantization stage
+quantization: False
+quantization_precision: 1.5
+
+# Parameters for npmos stage
+offset_type: others
+offset_ratio: 0.3
+
+# Parameters for noise stage
+device_noise: False
+noise_level: 0.1
+
+#################################
+## Dummy creator hyperparameters
+#################################
+
+dummy_creator: True
+
+# Parameters for dummy MIMO
+dummy_seed: 0
+dummy_qam: 4
+dummy_snr: 8
+dummy_user_num: 16
+dummy_ant_num: 64
+dummy_case_num: 10
+
+# Parameters for dummy MaxCut/TSP/ATSP/Knapsack
+dummy_size: 20
+
+# for TSP/ATSP
+dummy_weight_constant: 0.0
+
+# for dummy Knapsack
+dummy_density: 1
+dummy_penalty_value: 1.0
+dummy_bit_width: 16

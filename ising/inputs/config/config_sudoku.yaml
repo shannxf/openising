@@ -1,0 +1,142 @@
+#################################
+## General parameters
+#################################
+
+# Path to Sudoku puzzle (9x9 grid text file)
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1810h_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1902h-2_diff-unknown.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1903h_diff-hard.txt
+benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1905h_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1907h1_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1907h2_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1908h_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1909h_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1910h1_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1911h2_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/sample_1clue.txt
+
+# Number of iteration to check in each trial (trail length)
+iter_list: 50000
+
+
+# Solver to use: [BRIM, SA, DSA, inSituSA, bSB, dSB, SCA, Multiplicative, CIM, all]
+solvers:
+  # - bSB
+  # - SA
+  # - DSA
+  # - inSituSA
+  # - dSB
+  - SCA
+  # - CIM
+
+
+# Number of trials
+nb_runs: 5
+
+# Use gurobi or not
+use_gurobi: False
+
+# Use multiprocessing or not
+use_multiprocessing: False
+
+nb_cores: 16
+
+# Initialization seed
+initialization_seed: 42
+
+# Logging or not
+gen_logfile: False
+logfile_discrimination: None
+
+#################################
+## Solvers hyperparameters
+#################################
+
+# Parameters for SA
+T: 50.0
+T_final: 0.05
+seed: 100
+
+# Parameters for SCA
+q: 0.0
+q_final: 10.0
+
+# Parameters for in-Situ SA
+nb_flips: 0.001
+
+# Parameters for Multiplicative
+dtMult: 0.01
+nb_flipping: 100
+cluster_threshold: 0.3
+init_cluster_size: 0.8
+end_cluster_size: 0.0625
+exponent: 3.0
+cluster_choice: "random"
+pseudo_length: None
+capacitance: 1
+resistance: 1
+ode_choice: "FE"
+
+# Parameters for BRIM
+dtBRIM: 1e-6  # 10us
+stop_criterion: 1e-6  # 1uV
+do_flipping: True
+coupling_annealing: True
+
+# Parameters for SB
+dtSB: 0.01
+a0: 1.0
+c0: 0.0
+
+# Parameters for CIM
+dtCIM: 0.25
+zeta: 1.0
+
+#################################
+## Problems hyperparameters
+#################################
+
+# Parameters for Sudoku
+sudoku_lam: 4.0
+sudoku_reward: 1.0
+sudoku_clamp: True
+
+#################################
+## Specific Stages hyperparameters
+#################################
+
+# Parameters for quantization stage
+quantization: False
+quantization_precision: 1.5
+
+# Parameters for npmos stage
+offset_type: others
+offset_ratio: 0.3
+
+# Parameters for noise stage
+device_noise: False
+noise_level: 0.1
+
+#################################
+## Dummy creator hyperparameters
+#################################
+dummy_creator: False
+
+# Parameters for dummy MIMO
+dummy_seed: 42
+dummy_qam: 4
+dummy_snr: 8
+dummy_user_num: 16
+dummy_ant_num: 64
+dummy_case_num: 10
+
+# Parameters for dummy MaxCut/TSP/ATSP/Knapsack
+dummy_size: 20
+
+# for TSP/ATSP
+dummy_weight_constant: 0.0
+
+# for dummy Knapsack
+dummy_density: 1
+dummy_penalty_value: 1.0
+dummy_bit_width: 16

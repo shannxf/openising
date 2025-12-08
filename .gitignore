@@ -32,7 +32,7 @@ __pycache__/
 *.prof
 
 # Config yaml files
-**/config_*.yaml
+# **/config_*.yaml
 
 # Experiments
 **/experiments/*
