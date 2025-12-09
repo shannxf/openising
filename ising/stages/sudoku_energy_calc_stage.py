@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ising.stages import TOP
 from ising.stages.stage import Stage, StageCallable
-from ising.generators.Sudoku import build_sudoku_qubo, get_remain_and_T
+from ising.generators.Sudoku import build_sudoku_qubo, get_remain_and_T_iterative_clamping, get_remain_and_T_single_clamping
 
 
 class SudokuEnergyCalcStage(Stage):
@@ -35,6 +35,7 @@ class SudokuEnergyCalcStage(Stage):
         lam = float(getattr(self.config, "sudoku_lam", 3.0))
         reward = float(getattr(self.config, "sudoku_reward", 1.0))
         clamp = bool(getattr(self.config, "sudoku_clamp", True))
+        iterative_clamping_enabled = bool(getattr(self.config, "sudoku_iterative_clamping_enabled", True))
         benchmark_path = TOP / self.config.benchmark
 
         Q_full = build_sudoku_qubo(lam, reward)
@@ -44,7 +45,12 @@ class SudokuEnergyCalcStage(Stage):
         if clamp:
             clues = self._parse_sudoku_file(benchmark_path)
             # Build T for clamped reconstruction
-            T, _ = get_remain_and_T(Q_full, clues)
+            get_remain_and_T_fn = None
+            if iterative_clamping_enabled:
+                get_remain_and_T_fn = get_remain_and_T_iterative_clamping
+            else:
+                get_remain_and_T_fn = get_remain_and_T_single_clamping
+            T, _ = get_remain_and_T_fn(Q_full, clues)
 
         def sudoku_energy_fn(state: np.ndarray) -> float:
             # Map Ising spins s in [-1,1] to QUBO variables x' in [0,1]

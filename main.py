@@ -18,8 +18,11 @@ logging_format = "%(asctime)s - %(filename)s - %(funcName)s +%(lineno)s - %(leve
 logging.basicConfig(level=logging_level, format=logging_format, stream=sys.stdout)
 
 # Input file directory
-problem_type = "LDPC"  # Specify the problem type [Maxcut, TSP, ATSP, MIMO, Sudoku, LDPC]
-config_path = "ising/inputs/config/config_ldpc.yaml"
+# problem_type = "LDPC"  # Specify the problem type [Maxcut, TSP, ATSP, MIMO, Sudoku, LDPC]
+# config_path = "ising/inputs/config/config_ldpc.yaml"
+
+problem_type = "Sudoku"
+config_path = "ising/inputs/config/config_sudoku.yaml"
 
 # Run the Ising model simulation
 ans, debug_info = api.get_hamiltonian_energy(

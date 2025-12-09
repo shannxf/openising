@@ -6,9 +6,9 @@
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1810h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1902h-2_diff-unknown.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1903h_diff-hard.txt
-benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1905h_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1905h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1907h1_diff-hard.txt
-# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1907h2_diff-hard.txt
+benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1907h2_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1908h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1909h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1910h1_diff-hard.txt
@@ -21,17 +21,17 @@ iter_list: 50000
 
 # Solver to use: [BRIM, SA, DSA, inSituSA, bSB, dSB, SCA, Multiplicative, CIM, all]
 solvers:
-  # - bSB
+  - bSB
   # - SA
   # - DSA
   # - inSituSA
   # - dSB
-  - SCA
+  # - SCA
   # - CIM
 
 
 # Number of trials
-nb_runs: 5
+nb_runs: 10
 
 # Use gurobi or not
 use_gurobi: False
@@ -97,9 +97,11 @@ zeta: 1.0
 #################################
 
 # Parameters for Sudoku
-sudoku_lam: 4.0
+sudoku_lam: 3
 sudoku_reward: 1.0
 sudoku_clamp: True
+sudoku_iterative_clamping_enabled: True
+sudoku_optimal_energy: -81
 
 #################################
 ## Specific Stages hyperparameters

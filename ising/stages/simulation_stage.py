@@ -135,6 +135,28 @@ class SimulationStage(Stage):
         comp_time_collect = {solver: [] for solver in self.config.solvers}
         nb_operations_collect = {solver: -1 for solver in self.config.solvers}
         logfile_collect = []
+        target_energy = getattr(self.config, "optimal_energy_threshold", None)
+        if target_energy is None:
+            problem_target_attr = f"{str(self.config.problem_type).lower()}_optimal_energy"
+            target_energy = getattr(self.config, problem_target_attr, None)
+        try:
+            target_energy = float(target_energy) if target_energy is not None else None
+        except (TypeError, ValueError):
+            LOGGER.warning("Invalid optimal energy threshold '%s'; ignoring.", target_energy)
+            target_energy = None
+
+        if self.ising_model.num_variables == 0:
+            LOGGER.info("Model contains no free variables; skipping solver execution.")
+            energy_value = float(self.ising_model.c)
+            empty_state = np.zeros((0,), dtype=np.float32)
+            for solver in self.config.solvers:
+                optim_state_collect[solver].append(empty_state.copy())
+                optim_energy_collect[solver].append(energy_value)
+                comp_time_collect[solver].append(0.0)
+                nb_operations_collect[solver] = 0
+            return optim_state_collect, optim_energy_collect, comp_time_collect, nb_operations_collect, logfile_collect
+
+        stop_early = False
         pbar = tqdm.tqdm(range(nb_runs), ascii="░▒█", desc=f"Running trials of thread {os.getpid()}")
         for trail_id in pbar:
             # Set the seed for flipping mechanism
@@ -178,9 +200,23 @@ class SimulationStage(Stage):
                 comp_time_collect[solver].append(computation_time)
                 nb_operations_collect[solver] = nb_operations
                 logfile_collect.append(logfile)
+                if target_energy is not None and optim_energy is not None and optim_energy <= target_energy:
+                    LOGGER.info(
+                        "Early stopping triggered: energy %.4f reached target %.4f (solver=%s, trial=%d)",
+                        optim_energy,
+                        target_energy,
+                        solver,
+                        trail_id,
+                    )
+                    stop_early = True
+                    break
             pbar.set_description(
                 f"Running trails of thread {os.getpid()} [#{trail_id + 1}, energy: {optim_energy:.2f}]"
             )
+            if stop_early:
+                break
+        if stop_early:
+            pbar.close()
         end_time = datetime.datetime.now()
         LOGGER.info(f"Simulation of thread {os.getpid()} finished at {end_time.strftime('%Y-%m-%d %H:%M:%S')}")
         LOGGER.info(f"Thread {os.getpid()} simulation time: {end_time - start_time}")

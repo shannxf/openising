@@ -1,10 +1,10 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-from ising.generators.Sudoku import build_sudoku_qubo, get_remain_and_T
+from ising.generators.Sudoku import build_sudoku_qubo, get_remain_and_T_single_clamping, get_remain_and_T_iterative_clamping
 
 
-def complete_solution_state(lam: float, reward: float, solver_solution_state: np.ndarray, clues: list[tuple[int, int, int]]) -> np.ndarray:
+def complete_solution_state(lam: float, reward: float, solver_solution_state: np.ndarray, clues: list[tuple[int, int, int]], iterative_clamping_enabled: bool = True) -> np.ndarray:
     """
     Given a solution state (length < 729) when clamping is executed, complete it to length 729 by integrating the clamped values.
     Args:
@@ -14,7 +14,10 @@ def complete_solution_state(lam: float, reward: float, solver_solution_state: np
         np.ndarray of length 729 with values 0 or 1
     """
     Q = build_sudoku_qubo(lam, reward)
-    T, _ = get_remain_and_T(Q, clues)
+    if iterative_clamping_enabled:
+        T, _ = get_remain_and_T_iterative_clamping(Q, clues)
+    else:
+        T, _ = get_remain_and_T_single_clamping(Q, clues)
     binary_state = (solver_solution_state + 1) // 2  # Convert from -1/1 to 0/1
     complete_state = T @ np.concatenate([binary_state, np.array([1.0])])
     return complete_state

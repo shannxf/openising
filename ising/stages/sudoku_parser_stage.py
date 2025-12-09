@@ -53,8 +53,9 @@ class SudokuParserStage(Stage):
         lam = float(getattr(self.config, "sudoku_lam", 3.0))
         reward = float(getattr(self.config, "sudoku_reward", 1.0))
         clamp = bool(getattr(self.config, "sudoku_clamp", True))
+        iterative_clamping_enabled = bool(getattr(self.config, "sudoku_iterative_clamping_enabled", True))
         name = Path(self.benchmark_filename).stem if hasattr(self, "benchmark_filename") else "Sudoku"
-        return SudokuGenerator(lam=lam, reward=reward, clues=clues, clamp=clamp, name=name)
+        return SudokuGenerator(lam=lam, reward=reward, clues=clues, clamp=clamp, iterative_clamping_enabled=iterative_clamping_enabled, name=name)
 
     @staticmethod
     def _parse_sudoku_file(path: Path) -> list[tuple[int, int, int]]:

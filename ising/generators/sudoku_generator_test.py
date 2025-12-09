@@ -1,6 +1,6 @@
 import numpy as np
 
-from Sudoku import build_sudoku_qubo, clamp_sudoku_qubo, flatten_cell_index, get_remain_and_T
+from Sudoku import build_sudoku_qubo, clamp_sudoku_qubo, flatten_cell_index, get_remain_and_T_iterative_clamping
 
 
 def test_clamping_energy_preservation():
@@ -20,7 +20,7 @@ def test_clamping_energy_preservation():
     Qp, c = clamp_sudoku_qubo(Q, clues)
 
     # independently re-build T to check E_Q(x) = x'^T Q' x' + c
-    T, remain = get_remain_and_T(Q, clues)
+    T, remain = get_remain_and_T_iterative_clamping(Q, clues)
     m = len(remain)
 
     # random x' in {0,1}^m; pad with trailing 1 to form x''; lift to x = T x''

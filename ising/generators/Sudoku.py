@@ -11,6 +11,7 @@ def SudokuGenerator(
     clues: list[tuple[int, int, int]] | None = None,
     clamp: bool = True,
     name: str = "Sudoku",
+    iterative_clamping_enabled: bool = True,
 ) -> IsingModel:
     """
     build an Ising model for Sudoku puzzle, 729 binary vars z_ijk, with optional clamping using given clues
@@ -21,17 +22,23 @@ def SudokuGenerator(
         clues: list of clues, each is (row, col, value), with 1-based indices in 1..9
         clamp: if true, clamp clues (eliminate fixed variables)
         name: name of the Ising model
+        iterative_clamping_enabled: if true, use iterative clamping method
     Returns:
         IsingModel instance of the Sudoku puzzle
     """
     Q = build_sudoku_qubo(lam=lam, reward=reward)  # build the full 729x729 QUBO symmetric
 
     c_offset = 0.0
+    Qp = Q
     if clues and clamp:
-        Qp, c_offset = clamp_sudoku_qubo(Q, clues)  # constant offset is added to model.c
+        Qp, c_offset = clamp_sudoku_qubo(Q, clues, iterative_clamping_enabled)  # constant offset is added to model.c
 
-    if (Qp.shape[0] == 0):
-        raise ValueError("All variables are clamped; no free variables remain.")
+    if Qp.size == 0 or Qp.shape[0] == 0:
+        # All variables eliminated by clamping; return a zero-sized model carrying the constant offset.
+        empty_matrix = np.zeros((0, 0), dtype=np.float32)
+        empty_vector = np.zeros((0,), dtype=np.float32)
+        return IsingModel(empty_matrix, empty_vector, c_offset, name=name)
+
     Q_for_ising = np.triu(Qp + Qp.T - np.diag(np.diag(Qp)))
     model = IsingModel.from_qubo(Q_for_ising)  # convert to Ising (keep upper triangular only)
     return IsingModel(model.J, model.h, model.c + c_offset, name=name)
@@ -107,7 +114,7 @@ def build_sudoku_qubo(lam: float, reward: float) -> np.ndarray:
     return Q
 
 
-def clamp_sudoku_qubo(Q: np.ndarray, clues: list[tuple[int, int, int]]) -> tuple[np.ndarray, float]:
+def clamp_sudoku_qubo(Q: np.ndarray, clues: list[tuple[int, int, int]], iterative_clamping_enabled: bool) -> tuple[np.ndarray, float]:
     """
     clamp clues by fixing corresponding variables to 1/0, then algenraically eliminate them
 
@@ -127,7 +134,12 @@ def clamp_sudoku_qubo(Q: np.ndarray, clues: list[tuple[int, int, int]]) -> tuple
         reduced Q'
         constant shift c'
     """
-    T, remain = get_remain_and_T(Q, clues)
+    T: np.ndarray
+    remain: list[int]
+    if iterative_clamping_enabled:
+        T, remain = get_remain_and_T_iterative_clamping(Q, clues)
+    else:
+        T, remain = get_remain_and_T_single_clamping(Q, clues)
     m = len(remain)
    
     # get Q''
@@ -141,7 +153,7 @@ def clamp_sudoku_qubo(Q: np.ndarray, clues: list[tuple[int, int, int]]) -> tuple
     return Qp, c
 
 
-def get_remain_and_T(Q: np.ndarray, clues: list[tuple[int, int, int]]):
+def get_remain_and_T_iterative_clamping(Q: np.ndarray, clues: list[tuple[int, int, int]]):
     """
     Given clues, iteratively apply Sudoku clamping rules until a fixpoint, then build T.
 
@@ -190,6 +202,146 @@ def get_remain_and_T(Q: np.ndarray, clues: list[tuple[int, int, int]]):
                 if (iii, jjj) != (ii, jj) and allowed[iii, jjj, kk]:
                     allowed[iii, jjj, kk] = False
                     changed = True
+        return changed
+
+    def apply_naked_pairs() -> bool:
+        changed = False
+        # rows
+        for i in range(9):
+            cell_cands = []
+            for j in range(9):
+                ks = np.where(allowed[i, j, :])[0]
+                cell_cands.append(frozenset(ks))
+            seen = {}
+            for j, s in enumerate(cell_cands):
+                if len(s) == 2:
+                    seen.setdefault(s, []).append(j)
+            for candset, js in seen.items():
+                if len(js) == 2:
+                    # naked pair found
+                    for j2 in range(9):
+                        if j2 not in js:
+                            for k in candset:
+                                if allowed[i, j2, k]:
+                                    allowed[i, j2, k] = False
+                                    changed = True
+        # columns
+        for j in range(9):
+            cell_cands = []
+            for i in range(9):
+                ks = np.where(allowed[i, j, :])[0]
+                cell_cands.append(frozenset(ks))
+            seen = {}
+            for i, s in enumerate(cell_cands):
+                if len(s) == 2:
+                    seen.setdefault(s, []).append(i)
+            for candset, is_ in seen.items():
+                if len(is_) == 2:
+                    for i2 in range(9):
+                        if i2 not in is_:
+                            for k in candset:
+                                if allowed[i2, j, k]:
+                                    allowed[i2, j, k] = False
+                                    changed = True
+        # blocks
+        for bi in range(0, 9, 3):
+            for bj in range(0, 9, 3):
+                coords = []
+                cell_cands = []
+                for di in range(3):
+                    for dj in range(3):
+                        ii, jj = bi + di, bj + dj
+                        coords.append((ii, jj))
+                        ks = np.where(allowed[ii, jj, :])[0]
+                        cell_cands.append(frozenset(ks))
+                seen = {}
+                for idx, s in enumerate(cell_cands):
+                    if len(s) == 2:
+                        seen.setdefault(s, []).append(idx)
+                for candset, idxs in seen.items():
+                    if len(idxs) == 2:
+                        for coord_idx, (ii, jj) in enumerate(coords):
+                            if coord_idx not in idxs:
+                                for k in candset:
+                                    if allowed[ii, jj, k]:
+                                        allowed[ii, jj, k] = False
+                                        changed = True
+        return changed
+
+    def apply_locked_candidates() -> bool:
+        changed = False
+        # For each block: block -> row/column eliminations (pointing)
+        for bi in range(0, 9, 3):
+            for bj in range(0, 9, 3):
+                # for each digit k
+                for k in range(9):
+                    coords = []
+                    for di in range(3):
+                        for dj in range(3):
+                            ii, jj = bi + di, bj + dj
+                            if allowed[ii, jj, k]:
+                                coords.append((ii, jj))
+                    if len(coords) <= 1:
+                        continue
+                    rows = {ii for (ii, jj) in coords}
+                    cols = {jj for (ii, jj) in coords}
+
+                    # all candidates for digit k in this block are in one row
+                    if len(rows) == 1:
+                        (row,) = rows
+                        for j2 in range(9):
+                            # skip cells inside this block
+                            if not (bi <= row < bi+3 and bj <= j2 < bj+3):
+                                if allowed[row, j2, k]:
+                                    allowed[row, j2, k] = False
+                                    changed = True
+
+                    # all candidates for digit k in this block are in one column
+                    if len(cols) == 1:
+                        (col,) = cols
+                        for i2 in range(9):
+                            if not (bi <= i2 < bi+3 and bj <= col < bj+3):
+                                if allowed[i2, col, k]:
+                                    allowed[i2, col, k] = False
+                                    changed = True
+        # For each row: row -> block eliminations (claiming)
+        for i in range(9):
+            block_row = (i // 3) * 3
+            for k in range(9):
+                js = np.where(allowed[i, :, k])[0]
+                if js.size <= 1:
+                    continue
+                block_cols = {j // 3 for j in js}
+                if len(block_cols) == 1:
+                    block_col = block_cols.pop() * 3
+                    for di in range(3):
+                        ii = block_row + di
+                        if ii == i:
+                            continue
+                        for dj in range(3):
+                            jj = block_col + dj
+                            if allowed[ii, jj, k]:
+                                allowed[ii, jj, k] = False
+                                changed = True
+        # For each column: column -> block eliminations (claiming)
+        for j in range(9):
+            block_col = (j // 3) * 3
+            for k in range(9):
+                is_ = np.where(allowed[:, j, k])[0]
+                if is_.size <= 1:
+                    continue
+                block_rows = {i // 3 for i in is_}
+                if len(block_rows) == 1:
+                    block_row = block_rows.pop() * 3
+                    for dj in range(3):
+                        jj = block_col + dj
+                        if jj == j:
+                            continue
+                        for di in range(3):
+                            ii = block_row + di
+                            if allowed[ii, jj, k]:
+                                allowed[ii, jj, k] = False
+                                changed = True
         return changed
 
     # initial clues clamping
@@ -245,6 +397,12 @@ def get_remain_and_T(Q: np.ndarray, clues: list[tuple[int, int, int]]):
                     if len(coords) == 1:
                         ii, jj = coords[0]
                         changed = changed or assign_single(ii + 1, jj + 1, k + 1)
+        
+        # 5) Naked pairs
+        changed = changed or apply_naked_pairs()
+
+        # 6) Locked candidates
+        changed = changed or apply_locked_candidates()
 
         if not changed:
             break
@@ -255,7 +413,9 @@ def get_remain_and_T(Q: np.ndarray, clues: list[tuple[int, int, int]]):
     for i in range(9):
         for j in range(9):
             ks = np.where(allowed[i, j, :])[0]
-            if ks.size == 1:
+            if ks.size == 0:
+                raise ValueError(f"Contradiction: cell ({i+1},{j+1}) has no candidates")
+            elif ks.size == 1:
                 k = ks[0]
                 fixed_one.add(flatten_cell_index(i + 1, j + 1, k + 1))
                 # the rest are zero in this cell
@@ -336,7 +496,10 @@ def get_remain_and_T_single_clamping(Q: np.ndarray, clues: list[tuple[int, int, 
    
     fixed = fixed_one | fixed_zero
     if not fixed:
-        return Q, 0
+        # nothing fixed -> T = identity matrix
+        remain = list(range(n))
+        T = np.eye(n)
+        return T, remain
    
     # remaining indices (original -> reduced)
     remain: list[int] = [idx for idx in range(n) if idx not in fixed] # size of remain is m = N - |I0| - |I1|
