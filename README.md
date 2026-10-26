@@ -38,6 +38,8 @@ from ising import api
 ans, debug_info = api.get_hamiltonian_energy(problem_type="Sudoku", config_path="ising/inputs/config/config_sudoku.yaml")
 ```
 
+Experiment scripts for Sudoku and LDPC are in [`scripts/`](./scripts/README.md).
+
 A configuration file (YAML) is required as the input for the framework. The readme for the configuration can be found in the [readme](./ising/inputs/config/README.md) of the folder.
 
 It is allowed to use [Gurobi](https://www.gurobi.com/), indicated by the argument `-use_gurobi`. However, it can only be used when you have an active [Gurobi license](https://www.gurobi.com/solutions/licensing/).

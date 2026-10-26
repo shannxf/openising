@@ -7,6 +7,27 @@ from ising.stages.stage import Stage, StageCallable
 from ising.generators.Sudoku import build_sudoku_qubo, get_remain_and_T_iterative_clamping, get_remain_and_T_single_clamping
 
 
+class _SudokuEnergyEvaluator:
+    """Picklable energy evaluator (module-level class, so it survives
+    multiprocessing.Pool serialisation, unlike a local closure)."""
+    __slots__ = ("Q_full", "T", "clamp")
+
+    def __init__(self, Q_full: np.ndarray, T: np.ndarray | None, clamp: bool):
+        self.Q_full = Q_full
+        self.T = T
+        self.clamp = clamp
+
+    def __call__(self, state: np.ndarray) -> float:
+        # Ising spins in [-1, 1] -> QUBO bits in {0, 1}
+        binary_state = (state + 1) // 2
+        if self.clamp and self.T is not None:
+            xpp = np.concatenate([binary_state, np.array([1.0], dtype=float)])
+            x_full = self.T @ xpp
+        else:
+            x_full = binary_state
+        return float(x_full @ self.Q_full @ x_full)
+
+
 class SudokuEnergyCalcStage(Stage):
     """Provide Sudoku QUBO energy evaluation integrated into the pipeline.
 
@@ -52,18 +73,10 @@ class SudokuEnergyCalcStage(Stage):
                 get_remain_and_T_fn = get_remain_and_T_single_clamping
             T, _ = get_remain_and_T_fn(Q_full, clues)
 
-        def sudoku_energy_fn(state: np.ndarray) -> float:
-            # Map Ising spins s in [-1,1] to QUBO variables x' in [0,1]
-            binary_state = (state + 1) // 2
-            if clamp and T is not None:
-                xpp = np.concatenate([binary_state, np.array([1.0], dtype=float)])
-                x_full = T @ xpp
-            else:
-                x_full = binary_state
-            return float(x_full @ Q_full @ x_full)
-
-        # Install the evaluator for downstream SimulationStage
-        self.kwargs["energy_evaluator"] = sudoku_energy_fn
+        # Install the evaluator for downstream SimulationStage.
+        # Use a picklable callable class (not a local closure) so the
+        # evaluator survives multiprocessing.Pool serialisation.
+        self.kwargs["energy_evaluator"] = _SudokuEnergyEvaluator(Q_full, T, clamp)
 
         sub_stage = self.list_of_callables[0](self.list_of_callables[1:], **self.kwargs)
         for ans, debug_info in sub_stage.run():

@@ -3,8 +3,8 @@
 Plot per-benchmark violins for energy and time from a clamping experiment results.json.
 
 Usage:
-  python plot_clamping_results.py --results ising/outputs/Sudoku/clamping_experiments/run_YYYYMMDD_HHMMSS/results.json \
-    --outdir ising/outputs/Sudoku/clamping_experiments/run_YYYYMMDD_HHMMSS
+  python scripts/sudoku/exp/plot_clamping_results.py --results results/sudoku/clamping_experiments/run_YYYYMMDD_HHMMSS/results.json \
+    --outdir results/sudoku/clamping_experiments/run_YYYYMMDD_HHMMSS
 """
 from __future__ import annotations
 

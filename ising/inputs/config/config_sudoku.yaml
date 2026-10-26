@@ -6,17 +6,18 @@
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1810h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1902h-2_diff-unknown.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1903h_diff-hard.txt
-# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1905h_diff-hard.txt
+benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1905h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1907h1_diff-hard.txt
-benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1907h2_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk2103h2_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1908h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1909h_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1910h1_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk1911h2_diff-hard.txt
+# benchmark: ./ising/benchmarks/Sudoku/nikoli_100/nhk2209h2_diff-hard.txt
 # benchmark: ./ising/benchmarks/Sudoku/sample_1clue.txt
 
 # Number of iteration to check in each trial (trail length)
-iter_list: 50000
+iter_list: 100000
 
 
 # Solver to use: [BRIM, SA, DSA, inSituSA, bSB, dSB, SCA, Multiplicative, CIM, all]
@@ -97,11 +98,19 @@ zeta: 1.0
 #################################
 
 # Parameters for Sudoku
-sudoku_lam: 3
-sudoku_reward: 1.0
+sudoku_lam: 3.0
+sudoku_reward: 1
 sudoku_clamp: True
 sudoku_iterative_clamping_enabled: True
 sudoku_optimal_energy: -81
+
+# Exact-cover formulation (SudokuGeneratorExactCover): set sudoku_exact_cover: True to use
+# instead of the pairwise-penalty formulation above.
+# Global minimum is 0 for a valid Sudoku. p_empty penalises cells with != 1 digit;
+# p_duplicate penalises rows/columns/blocks with != 1 of each digit.
+sudoku_exact_cover: True
+sudoku_p_empty: 1.0
+sudoku_p_duplicate: 1.0
 
 #################################
 ## Specific Stages hyperparameters

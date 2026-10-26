@@ -55,16 +55,14 @@ class LDPCBERCalcStage(Stage):
                 # convert spins {-1,+1} to bits {0,1}
                 spins = np.where(state >= 0, 1, -1)
                 decoded_bits = ((1 - spins) / 2).astype(int)
-                print("DEBUG: saved decoded bits into file!!!")
-                np.savetxt(f"debug_decoded_bits_{solver}.txt", decoded_bits, fmt='%d')
 
                 if formulation == 'GM':
                     ref = np.asarray(ref_message, dtype=int)
                     decoded_msg = decoded_bits[: ref.shape[0]]
                     diff = (decoded_msg != ref).astype(int)
-                else:  # PCM
+                elif formulation in ['PCM', 'QU4FEC']:
                     if ref_codeword is None:
-                        raise ValueError("Reference codeword not provided for PCM BER calculation.")
+                        raise ValueError(f"Reference codeword not provided for {formulation} BER calculation.")
                     ref = np.asarray(ref_codeword, dtype=int)
                     decoded_cw = decoded_bits[: ref.shape[0]]
                     diff = (decoded_cw != ref).astype(int)

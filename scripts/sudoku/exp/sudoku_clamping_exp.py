@@ -54,7 +54,36 @@ def run_for_mode(
     save_yaml(cfg, tmp_cfg)
 
     start = time.perf_counter()
-    ans, _ = api.get_hamiltonian_energy(problem_type="Sudoku", config_path=str(tmp_cfg))
+    try:
+        ans, _ = api.get_hamiltonian_energy(problem_type="Sudoku", config_path=str(tmp_cfg))
+    except ValueError as exc:
+        elapsed = time.perf_counter() - start
+        message = str(exc)
+        if "All variables are clamped" in message:
+            solvers = [str(s) for s in cfg.get("solvers", [])]
+            energies = {solver: [-81.0] for solver in solvers}
+            comp_times = {solver: [0.0] for solver in solvers}
+            op_counts = {solver: 0 for solver in solvers}
+            return {
+                "puzzle": puzzle_path.stem,
+                "puzzle_path": str(puzzle_path),
+                "mode": mode,
+                "config_path": str(tmp_cfg),
+                "energies": energies,
+                "timing": {
+                    "wall_time_incl_preprocess_s": float(elapsed),
+                },
+                "meta": {
+                    "nb_runs": int(cfg.get("nb_runs", 0)),
+                    "iter_list": int(cfg.get("iter_list", 0)),
+                    "solvers": solvers,
+                    "computation_time": comp_times,
+                    "operation_count": op_counts,
+                    "num_variables": 0,
+                    "note": message,
+                },
+            }
+        raise
     elapsed = time.perf_counter() - start
 
     solvers = list(ans.config.solvers)
@@ -145,7 +174,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--outdir",
         type=str,
-        default="ising/outputs/Sudoku/clamping_experiments",
+        default="results/sudoku/clamping_experiments",
         help="Directory where results and plots are written",
     )
     parser.add_argument(

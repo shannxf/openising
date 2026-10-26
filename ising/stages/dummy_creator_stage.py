@@ -282,10 +282,11 @@ class DummyCreatorStage(Stage):
             raise ImportError("pyldpc is required for LDPC generation. Install it with `pip install pyldpc`.") from e
 
         # Create a regular LDPC (via pyldpc)
+        np.random.seed(seed)
         H, G = make_ldpc(n_code=n, d_v=dv, d_c=dc, systematic=True, sparse=False)
         M = G.shape[1]
         if random_message:
-            m = np.random.default_rng(seed if seed > 0 else None).integers(0, 2, size=M, dtype=int)
+            m = np.random.default_rng(seed).integers(0, 2, size=M, dtype=int)
         else:
             m = np.zeros(M, dtype=int)
         r = encode(G, m, snr_db)

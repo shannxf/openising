@@ -24,9 +24,17 @@ class InitializationStage(Stage):
 
         LOGGER.debug(f"Initialization stage for trail {self.trail_id}.")
         initialization_seed = self.config.initialization_seed
-        if initialization_seed is not None:
-            np.random.seed(initialization_seed + self.trail_id)
-            LOGGER.debug(f"Setting random seed to {initialization_seed + self.trail_id}.")
-        self.initial_state = np.random.uniform(-1, 1, (self.ising_model.num_variables,))
-        self.ising_model = self.ising_model.copy()  # Placeholder for any model-specific initialization
+
+        ldpc_warm_start = getattr(self.config, 'ldpc_warm_start', False)
+        if ldpc_warm_start:
+            scale = float(getattr(self.config, 'ldpc_warm_start_scale', 0.5))
+            self.initial_state = np.clip(self.ising_model.h.astype(np.float64) * scale, -0.5, 0.5)
+            LOGGER.debug("Using h-based warm start for LDPC.")
+        else:
+            if initialization_seed is not None:
+                np.random.seed(initialization_seed + self.trail_id)
+                LOGGER.debug(f"Setting random seed to {initialization_seed + self.trail_id}.")
+            self.initial_state = np.random.uniform(-1, 1, (self.ising_model.num_variables,))
+
+        self.ising_model = self.ising_model.copy()
         return self.initial_state, self.ising_model

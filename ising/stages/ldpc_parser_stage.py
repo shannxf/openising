@@ -6,14 +6,14 @@ from typing import Any
 from ising.stages import LOGGER, TOP
 from ising.stages.stage import Stage, StageCallable
 from ising.stages.model.ising import IsingModel
-from ising.generators.LDPC import LDPCGenerator_GM, LDPCGenerator_PCM
+from ising.generators.LDPC import LDPCGenerator_GM, LDPCGenerator_PCM, LDPCGenerator_Qu4Fec
 
 
 class LDPCParserStage(Stage):
     """Stage to synthesize an LDPC instance using pyldpc and build an Ising model.
 
     Config keys (Namespace):
-        ldpc_formulation: 'GM' or 'PCM' (default 'PCM')
+        ldpc_formulation: 'GM', 'PCM', or 'QU4FEC' (default 'PCM')
         ldpc_n: codeword length n (default 64)
         ldpc_dv: variable-node degree (default 4)
         ldpc_dc: check-node degree (default 8)
@@ -101,8 +101,24 @@ class LDPCParserStage(Stage):
             if H is None:
                 raise ValueError("Parity-check matrix H is required for PCM formulation (provide H.txt or use dummy_creator).")
             ising_model = LDPCGenerator_PCM(H.astype(int), r, lambda_pc=lambda_pc, lambda_pen=lambda_pen, name='LDPC_PCM')
+        elif formulation == 'QU4FEC':
+            if H is None:
+                raise ValueError("Parity-check matrix H is required for QU4FEC formulation (provide H.txt or use dummy_creator).")
+            bridge = bool(getattr(self.config, 'ldpc_bridge_vars', False))
+            lambda_bridge = float(getattr(self.config, 'ldpc_lambda_bridge', 0.5))
+            bridge_pairs = getattr(self.config, 'ldpc_bridge_pairs_per_check', None)
+            if bridge_pairs is not None:
+                bridge_pairs = int(bridge_pairs)
+            ising_model = LDPCGenerator_Qu4Fec(
+                H.astype(int), r,
+                Hamming_encoding=True,
+                bridge_vars=bridge,
+                lambda_bridge=lambda_bridge,
+                bridge_pairs_per_check=bridge_pairs,
+                name='LDPC-Qu4Fec',
+            )
         else:
-            raise ValueError("ldpc_formulation must be 'GM' or 'PCM'")
+            raise ValueError("ldpc_formulation must be 'GM', 'PCM', or 'QU4FEC'")
 
         # expose original message / codeword and matrices to downstream stages for BER calc
         if 'original_message' in locals():
@@ -113,6 +129,8 @@ class LDPCParserStage(Stage):
         self.kwargs['ising_model'] = ising_model
         self.kwargs['config'] = self.config
         self.kwargs['best_found'] = None
+        if r is not None:
+            self.kwargs['ldpc_r'] = r
 
         LOGGER.info(
             "Constructed LDPC Ising model: variables=%d, interactions=%d", ising_model.num_variables, ising_model.num_interactions

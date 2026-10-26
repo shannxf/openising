@@ -41,3 +41,6 @@ ising/benchmarks/Sudoku/nikoli_100/
 ising/benchmarks/LDPC/n16_dv4_dc8_snr4.0/
 ising/benchmarks/LDPC/n32_dv4_dc8_snr4.0/
 ising/benchmarks/LDPC/n64_dv4_dc8_snr4.0/
+
+# Outputs of the Sudoku / LDPC scripts in scripts/
+/results/

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ising.stages.stage import Stage, StageCallable
 from ising.stages.model.ising import IsingModel
-from ising.generators.Sudoku import SudokuGenerator
+from ising.generators.Sudoku import SudokuGenerator, SudokuGeneratorExactCover
 
 
 class SudokuParserStage(Stage):
@@ -50,11 +50,20 @@ class SudokuParserStage(Stage):
         yield from sub_stage.run()
 
     def _build_sudoku_ising(self, clues: list[tuple[int, int, int]]) -> IsingModel:
-        lam = float(getattr(self.config, "sudoku_lam", 3.0))
-        reward = float(getattr(self.config, "sudoku_reward", 1.0))
         clamp = bool(getattr(self.config, "sudoku_clamp", True))
         iterative_clamping_enabled = bool(getattr(self.config, "sudoku_iterative_clamping_enabled", True))
         name = Path(self.benchmark_filename).stem if hasattr(self, "benchmark_filename") else "Sudoku"
+        use_exact_cover = bool(getattr(self.config, "sudoku_exact_cover", False))
+        if use_exact_cover:
+            p_empty = float(getattr(self.config, "sudoku_p_empty", 1.0))
+            p_duplicate = float(getattr(self.config, "sudoku_p_duplicate", 1.0))
+            return SudokuGeneratorExactCover(
+                p_empty=p_empty, p_duplicate=p_duplicate,
+                clues=clues, clamp=clamp,
+                iterative_clamping_enabled=iterative_clamping_enabled, name=name,
+            )
+        lam = float(getattr(self.config, "sudoku_lam", 3.0))
+        reward = float(getattr(self.config, "sudoku_reward", 1.0))
         return SudokuGenerator(lam=lam, reward=reward, clues=clues, clamp=clamp, iterative_clamping_enabled=iterative_clamping_enabled, name=name)
 
     @staticmethod

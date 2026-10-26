@@ -80,7 +80,10 @@ class ballisticSB(SB):
         J             = np.array(triu_to_symm(model.J), dtype=np.float32)
         h             = np.array(model.h)
         initial_state = np.array(initial_state)
-        x             = np.zeros_like(initial_state, dtype=np.float32)
+        if np.max(np.abs(initial_state)) > 0.01:
+            x = np.clip(initial_state, -0.99, 0.99).astype(np.float32)
+        else:
+            x = np.zeros_like(initial_state, dtype=np.float32)
         y             = np.random.uniform(-0.1, 0.1, (model.num_variables, )).astype(np.float32)
 
         schema = {
@@ -176,7 +179,10 @@ class discreteSB(SB):
         J             = np.array(triu_to_symm(model.J), dtype=np.float32)
         h             = np.array(model.h)
         initial_state = np.array(initial_state)
-        x             = np.zeros_like(initial_state, dtype=np.float32)
+        if np.max(np.abs(initial_state)) > 0.01:
+            x = np.clip(initial_state, -0.99, 0.99).astype(np.float32)
+        else:
+            x = np.zeros_like(initial_state, dtype=np.float32)
         y             = np.random.uniform(-0.1, 0.1, (model.num_variables, )).astype(np.float32)
 
         schema = {

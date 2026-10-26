@@ -6,15 +6,15 @@
 benchmark: ising/benchmarks/LDPC/n32_dv4_dc8_snr4.0
 
 # Number of iteration to check in each trial (trail length)
-iter_list: 50000
+iter_list: 100000
 
 
 # Solver to use: [SA, DSA, inSituSA, bSB, dSB, SCA, Multiplicative, CIM]
 solvers:
-  - bSB
+  - SA
 
 # Number of trials
-nb_runs: 5
+nb_runs: 10
 
 # Use gurobi or not
 use_gurobi: False
@@ -79,18 +79,32 @@ zeta: 1.0
 ## LDPC parameters
 #################################
 
-# Choose formulation: 'GM' (generator) or 'PCM' (parity-check)
-ldpc_formulation: PCM
+# Choose formulation: 'GM' (generator), 'PCM' (parity-check), or 'QU4FEC'
+ldpc_formulation: QU4FEC
 
 # Penalties
 ldpc_lambda_pen: 0.3     # product-constraint penalty (Eq. 7)
 ldpc_lambda_pc: 0.6      # parity-check penalty (Eq. 9) used only for PCM
 
+# Bridge variables (Idea 2: auxiliary relay spins between code-bit pairs)
+# Effective bridge barrier ≈ 4 * ldpc_lambda_bridge (pre-normalization).
+# Must stay below the Qu4Fec parity barrier a'_j = max(2|y_k|) ≈ 2-3 to be useful.
+# bridge_pairs_per_check limits pairs per check row — critical for high dc (dc=8 has
+# C(8,2)=28 pairs/check; bSB cost is O(N²)/step so uncapped bridge blows up runtime).
+# Rule of thumb: bridge_pairs_per_check ≈ dc/2 keeps extra vars ≤ original problem size.
+ldpc_bridge_vars: True
+ldpc_lambda_bridge: 0.3
+ldpc_bridge_pairs_per_check: 4
+
+# Warm start: initialize bSB positions from h field instead of zeros
+ldpc_warm_start: False
+ldpc_warm_start_scale: 0.5
+
 # LDPC code synthesis and channel
 ldpc_n: 32         # code length n
-ldpc_dv: 2         # variable node degree
-ldpc_dc: 4         # check node degree
-ldpc_snr_db: 4.0   # SNR (dB) passed to pyldpc.encode
+ldpc_dv: 4         # variable node degree
+ldpc_dc: 8         # check node degree
+ldpc_snr_db: 0.0   # SNR (dB) passed to pyldpc.encode
 ldpc_random_message: True  # if True pick random message, else all-zero
 
 #################################
@@ -116,7 +130,7 @@ noise_level: 0.1
 dummy_creator: True
 
 # Parameters for dummy MIMO
-dummy_seed: 0
+dummy_seed: 42
 dummy_qam: 4
 dummy_snr: 8
 dummy_user_num: 16
